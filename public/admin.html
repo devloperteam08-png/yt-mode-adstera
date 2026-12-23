@@ -1,0 +1,374 @@
+<!DOCTYPE html>
+<html lang="bn" class="dark">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Admin Panel — StreamTube (local.db)</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+</head>
+<body class="bg-neutral-950 text-gray-100 min-h-screen font-sans">
+  <div id="login-screen" class="min-h-screen flex items-center justify-center p-4">
+    <div class="w-full max-w-sm bg-neutral-900 border border-neutral-800 rounded-2xl p-6 shadow-2xl space-y-4">
+      <div class="text-center">
+        <div class="w-12 h-12 rounded-xl bg-blue-600 text-white flex items-center justify-center mx-auto mb-3 font-bold text-lg">DB</div>
+        <h1 class="text-xl font-bold">local.db Admin Login</h1>
+        <p class="text-xs text-gray-400 mt-1">Default password: <code class="bg-neutral-800 px-1.5 py-0.5 rounded text-gray-200">admin</code></p>
+      </div>
+      <form id="login-form" class="space-y-3">
+        <input id="login-password" type="password" placeholder="Admin Password" required class="w-full px-3.5 py-2.5 rounded-xl bg-neutral-950 border border-neutral-700 focus:border-blue-500 focus:outline-none text-sm" />
+        <p id="login-error" class="text-xs text-red-400 hidden"></p>
+        <button type="submit" class="w-full py-2.5 rounded-xl bg-blue-600 hover:bg-blue-700 text-white font-semibold text-sm transition">Login</button>
+      </form>
+    </div>
+  </div>
+
+  <div id="admin-app" class="hidden max-w-5xl mx-auto p-4 sm:p-6 space-y-6">
+    <header class="flex flex-wrap items-center justify-between gap-4 border-b border-neutral-800 pb-4">
+      <div>
+        <h1 class="text-2xl font-bold">StreamTube Admin Panel</h1>
+        <p class="text-xs text-blue-400 mt-0.5">● Connected to local.db (SQLite)</p>
+      </div>
+      <div class="flex items-center gap-2">
+        <a href="index.html" target="_blank" class="px-3.5 py-2 rounded-lg bg-neutral-800 hover:bg-neutral-700 text-xs font-medium transition">Open Landing Page ↗</a>
+        <button id="logout-btn" class="px-3.5 py-2 rounded-lg bg-red-600/20 text-red-400 hover:bg-red-600/30 text-xs font-medium transition">Logout</button>
+      </div>
+    </header>
+
+    <div id="toast" class="hidden fixed bottom-5 right-5 z-50 px-4 py-2.5 rounded-xl bg-emerald-600 text-white text-sm font-medium shadow-xl"></div>
+
+    <nav class="flex flex-wrap gap-2 border-b border-neutral-800 pb-3">
+      <button data-tab="ads" class="tab-btn px-4 py-2 rounded-lg text-sm font-medium bg-blue-600 text-white">10 Ad Slots</button>
+      <button data-tab="main" class="tab-btn px-4 py-2 rounded-lg text-sm font-medium bg-neutral-900 hover:bg-neutral-800 text-gray-300">Main Video Box</button>
+      <button data-tab="videos" class="tab-btn px-4 py-2 rounded-lg text-sm font-medium bg-neutral-900 hover:bg-neutral-800 text-gray-300">Sidebar Video Cards</button>
+      <button data-tab="settings" class="tab-btn px-4 py-2 rounded-lg text-sm font-medium bg-neutral-900 hover:bg-neutral-800 text-gray-300">Settings & Backup</button>
+    </nav>
+
+    <section id="tab-ads" class="tab-panel space-y-4">
+      <div class="flex items-center justify-between">
+        <h2 class="text-lg font-semibold">Manage 10 Ad Slots</h2>
+        <button id="save-ads-btn" class="px-5 py-2 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-sm font-semibold transition">Save All Ads to local.db</button>
+      </div>
+      <div id="ads-container" class="grid grid-cols-1 md:grid-cols-2 gap-4"></div>
+    </section>
+
+    <section id="tab-main" class="tab-panel hidden space-y-4">
+      <h2 class="text-lg font-semibold">Main Video Box</h2>
+      <div class="bg-neutral-900 border border-neutral-800 rounded-2xl p-5 space-y-4">
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+          <div>
+            <label class="block text-xs text-gray-400 mb-1">Media Type</label>
+            <select id="mv-type" class="w-full px-3 py-2 rounded-lg bg-neutral-950 border border-neutral-700 text-sm">
+              <option value="image">Image Thumbnail (+ Direct Link)</option>
+              <option value="video">MP4 Video URL (+ Direct Link)</option>
+              <option value="embed">YouTube/Iframe Embed URL</option>
+            </select>
+          </div>
+          <div>
+            <label class="block text-xs text-gray-400 mb-1">Direct Link URL (on click)</label>
+            <input id="mv-link" type="url" class="w-full px-3 py-2 rounded-lg bg-neutral-950 border border-neutral-700 text-sm" />
+          </div>
+        </div>
+        <div>
+          <label class="block text-xs text-gray-400 mb-1">Image / Video / Embed URL</label>
+          <input id="mv-url" type="url" class="w-full px-3 py-2 rounded-lg bg-neutral-950 border border-neutral-700 text-sm" />
+        </div>
+        <div>
+          <label class="block text-xs text-gray-400 mb-1">Video Title</label>
+          <input id="mv-title" type="text" class="w-full px-3 py-2 rounded-lg bg-neutral-950 border border-neutral-700 text-sm" />
+        </div>
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+          <div>
+            <label class="block text-xs text-gray-400 mb-1">Channel Name</label>
+            <input id="mv-channel" type="text" class="w-full px-3 py-2 rounded-lg bg-neutral-950 border border-neutral-700 text-sm" />
+          </div>
+          <div>
+            <label class="block text-xs text-gray-400 mb-1">Views Text</label>
+            <input id="mv-views" type="text" class="w-full px-3 py-2 rounded-lg bg-neutral-950 border border-neutral-700 text-sm" />
+          </div>
+        </div>
+        <div>
+          <label class="block text-xs text-gray-400 mb-1">Description</label>
+          <textarea id="mv-desc" rows="3" class="w-full px-3 py-2 rounded-lg bg-neutral-950 border border-neutral-700 text-sm"></textarea>
+        </div>
+        <button id="save-main-btn" class="px-5 py-2.5 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-sm font-semibold transition">Save Main Video</button>
+      </div>
+    </section>
+
+    <section id="tab-videos" class="tab-panel hidden space-y-4">
+      <div class="flex flex-wrap items-center justify-between gap-2">
+        <h2 class="text-lg font-semibold">Sidebar Video Cards</h2>
+        <button id="add-video-btn" class="px-4 py-2 rounded-lg bg-blue-600 hover:bg-blue-700 text-sm font-semibold transition">+ Add Video Card</button>
+      </div>
+      <div id="videos-container" class="space-y-3"></div>
+      <button id="save-videos-btn" class="px-5 py-2.5 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-sm font-semibold transition">Save All Video Cards</button>
+    </section>
+
+    <section id="tab-settings" class="tab-panel hidden space-y-4">
+      <div class="bg-neutral-900 border border-neutral-800 rounded-2xl p-5 space-y-4">
+        <div>
+          <label class="block text-xs text-gray-400 mb-1">Site Brand Name</label>
+          <input id="set-brand" type="text" class="w-full max-w-sm px-3 py-2 rounded-lg bg-neutral-950 border border-neutral-700 text-sm" />
+        </div>
+        <button id="save-settings-btn" class="px-5 py-2 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-sm font-semibold transition">Save Brand Name</button>
+      </div>
+
+      <div class="bg-neutral-900 border border-neutral-800 rounded-2xl p-5 flex flex-wrap gap-3 items-center justify-between">
+        <div>
+          <h3 class="font-semibold text-sm">JSON Backup / Restore</h3>
+          <p class="text-xs text-gray-400">Export your config or import a saved JSON file directly into local.db.</p>
+        </div>
+        <div class="flex flex-wrap gap-2">
+          <button id="export-btn" class="px-4 py-2 rounded-lg bg-blue-600 hover:bg-blue-700 text-xs font-semibold transition">Export JSON</button>
+          <label class="px-4 py-2 rounded-lg bg-neutral-800 hover:bg-neutral-700 text-xs font-semibold cursor-pointer transition">
+            Import JSON
+            <input id="import-input" type="file" accept=".json" class="hidden" />
+          </label>
+        </div>
+      </div>
+    </section>
+  </div>
+
+  <script>
+    let token = sessionStorage.getItem('admin_token') || '';
+    let config = { siteBrand: 'StreamTube', mainVideo: {}, ads: [], videos: [] };
+
+    function showToast(msg, isError = false) {
+      const el = document.getElementById('toast');
+      el.textContent = msg;
+      el.className = `fixed bottom-5 right-5 z-50 px-4 py-2.5 rounded-xl text-white text-sm font-medium shadow-xl ${isError ? 'bg-red-600' : 'bg-emerald-600'}`;
+      setTimeout(() => el.classList.add('hidden'), 3000);
+    }
+
+    function escapeAttr(str) {
+      return String(str || '').replace(/[&<>"']/g, m => ({
+        '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'
+      }[m]));
+    }
+
+    async function loadConfig() {
+      const res = await fetch('/api/config');
+      const json = await res.json();
+      if (json && json.data) config = json.data;
+      renderAdmin();
+    }
+
+    async function saveConfig() {
+      const res = await fetch('/api/config', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', 'Authorization': `Bearer ${token}` },
+        body: JSON.stringify(config)
+      });
+      if (res.status === 401) {
+        showToast('Session expired! Please login again.', true);
+        logout();
+        return;
+      }
+      if (!res.ok) {
+        const err = await res.json().catch(() => ({}));
+        showToast(err.error || 'Save failed', true);
+        return;
+      }
+      showToast('Saved to local.db! Live for all users.');
+    }
+
+    function logout() {
+      fetch('/api/logout', { method: 'POST', headers: { 'Authorization': `Bearer ${token}` } }).catch(() => {});
+      token = '';
+      sessionStorage.removeItem('admin_token');
+      document.getElementById('admin-app').classList.add('hidden');
+      document.getElementById('login-screen').classList.remove('hidden');
+    }
+
+    document.getElementById('login-form').addEventListener('submit', async (e) => {
+      e.preventDefault();
+      const errEl = document.getElementById('login-error');
+      errEl.classList.add('hidden');
+      const password = document.getElementById('login-password').value;
+      const res = await fetch('/api/login', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ password })
+      });
+      const json = await res.json();
+      if (!res.ok) {
+        errEl.textContent = json.error || 'Login failed';
+        errEl.classList.remove('hidden');
+        return;
+      }
+      token = json.token;
+      sessionStorage.setItem('admin_token', token);
+      document.getElementById('login-screen').classList.add('hidden');
+      document.getElementById('admin-app').classList.remove('hidden');
+      await loadConfig();
+    });
+
+    document.getElementById('logout-btn').addEventListener('click', logout);
+
+    document.querySelectorAll('.tab-btn').forEach(btn => {
+      btn.addEventListener('click', () => {
+        document.querySelectorAll('.tab-btn').forEach(b => b.className = 'tab-btn px-4 py-2 rounded-lg text-sm font-medium bg-neutral-900 hover:bg-neutral-800 text-gray-300');
+        btn.className = 'tab-btn px-4 py-2 rounded-lg text-sm font-medium bg-blue-600 text-white';
+        document.querySelectorAll('.tab-panel').forEach(p => p.classList.add('hidden'));
+        document.getElementById(`tab-${btn.dataset.tab}`).classList.remove('hidden');
+      });
+    });
+
+    function renderAds() {
+      document.getElementById('ads-container').innerHTML = (config.ads || []).map((ad, idx) => `
+        <div class="bg-neutral-900 border border-neutral-800 rounded-xl p-4 space-y-3" data-ad-idx="${idx}">
+          <div class="flex items-center justify-between">
+            <span class="font-semibold text-sm">Ad Slot ${ad.id}</span>
+            <label class="flex items-center gap-2 text-xs cursor-pointer">
+              <input type="checkbox" class="ad-enabled" ${ad.enabled ? 'checked' : ''} />
+              <span>Enabled</span>
+            </label>
+          </div>
+          <select class="ad-type w-full px-3 py-1.5 rounded-lg bg-neutral-950 border border-neutral-700 text-xs">
+            <option value="code" ${ad.type === 'code' ? 'selected' : ''}>HTML / JS Ad Code</option>
+            <option value="image" ${ad.type === 'image' ? 'selected' : ''}>Image Banner + Direct Link</option>
+          </select>
+          <textarea class="ad-code w-full px-3 py-2 rounded-lg bg-neutral-950 border border-neutral-700 text-xs font-mono" rows="3" placeholder="Paste ad code...">${escapeAttr(ad.code)}</textarea>
+          <input type="url" class="ad-image w-full px-3 py-1.5 rounded-lg bg-neutral-950 border border-neutral-700 text-xs" placeholder="Image URL (Image mode)" value="${escapeAttr(ad.imageUrl)}" />
+          <input type="url" class="ad-link w-full px-3 py-1.5 rounded-lg bg-neutral-950 border border-neutral-700 text-xs" placeholder="Direct Link URL (Image mode)" value="${escapeAttr(ad.linkUrl)}" />
+        </div>
+      `).join('');
+    }
+
+    function renderMainVideo() {
+      const mv = config.mainVideo || {};
+      document.getElementById('mv-type').value = mv.mediaType || 'image';
+      document.getElementById('mv-url').value = mv.mediaUrl || '';
+      document.getElementById('mv-link').value = mv.directLink || '';
+      document.getElementById('mv-title').value = mv.title || '';
+      document.getElementById('mv-channel').value = mv.channel || '';
+      document.getElementById('mv-views').value = mv.views || '';
+      document.getElementById('mv-desc').value = mv.description || '';
+    }
+
+    function renderVideos() {
+      const container = document.getElementById('videos-container');
+      container.innerHTML = (config.videos || []).map((v, idx) => `
+        <div class="bg-neutral-900 border border-neutral-800 rounded-xl p-4 space-y-3" data-v-idx="${idx}">
+          <div class="flex items-center justify-between">
+            <span class="font-semibold text-sm">Video Card #${idx + 1}</span>
+            <button type="button" class="remove-video-btn text-xs text-red-400 hover:underline">Delete</button>
+          </div>
+          <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+            <input type="text" class="v-title px-3 py-1.5 rounded-lg bg-neutral-950 border border-neutral-700 text-xs" placeholder="Title" value="${escapeAttr(v.title)}" />
+            <input type="url" class="v-link px-3 py-1.5 rounded-lg bg-neutral-950 border border-neutral-700 text-xs" placeholder="Direct Link URL" value="${escapeAttr(v.directLink)}" />
+            <input type="url" class="v-url px-3 py-1.5 rounded-lg bg-neutral-950 border border-neutral-700 text-xs" placeholder="Image or MP4 Video URL" value="${escapeAttr(v.mediaUrl)}" />
+            <select class="v-type px-3 py-1.5 rounded-lg bg-neutral-950 border border-neutral-700 text-xs">
+              <option value="image" ${v.mediaType === 'image' ? 'selected' : ''}>Image Thumbnail</option>
+              <option value="video" ${v.mediaType === 'video' ? 'selected' : ''}>MP4 Video</option>
+            </select>
+            <input type="text" class="v-channel px-3 py-1.5 rounded-lg bg-neutral-950 border border-neutral-700 text-xs" placeholder="Channel" value="${escapeAttr(v.channel)}" />
+            <div class="grid grid-cols-2 gap-2">
+              <input type="text" class="v-views px-3 py-1.5 rounded-lg bg-neutral-950 border border-neutral-700 text-xs" placeholder="Views" value="${escapeAttr(v.views)}" />
+              <input type="text" class="v-duration px-3 py-1.5 rounded-lg bg-neutral-950 border border-neutral-700 text-xs" placeholder="05:00" value="${escapeAttr(v.duration)}" />
+            </div>
+          </div>
+        </div>
+      `).join('');
+      container.querySelectorAll('.remove-video-btn').forEach(btn => {
+        btn.addEventListener('click', (e) => {
+          const idx = Number(e.target.closest('[data-v-idx]').dataset.vIdx);
+          config.videos.splice(idx, 1);
+          renderVideos();
+        });
+      });
+    }
+
+    function renderAdmin() {
+      renderAds();
+      renderMainVideo();
+      renderVideos();
+      document.getElementById('set-brand').value = config.siteBrand || 'StreamTube';
+    }
+
+    document.getElementById('save-ads-btn').addEventListener('click', async () => {
+      config.ads = Array.from(document.querySelectorAll('#ads-container > div')).map((card, idx) => ({
+        id: idx + 1,
+        enabled: card.querySelector('.ad-enabled').checked,
+        type: card.querySelector('.ad-type').value,
+        code: card.querySelector('.ad-code').value,
+        imageUrl: card.querySelector('.ad-image').value,
+        linkUrl: card.querySelector('.ad-link').value
+      }));
+      await saveConfig();
+    });
+
+    document.getElementById('save-main-btn').addEventListener('click', async () => {
+      config.mainVideo = {
+        mediaType: document.getElementById('mv-type').value,
+        mediaUrl: document.getElementById('mv-url').value,
+        directLink: document.getElementById('mv-link').value,
+        title: document.getElementById('mv-title').value,
+        channel: document.getElementById('mv-channel').value,
+        views: document.getElementById('mv-views').value,
+        description: document.getElementById('mv-desc').value
+      };
+      await saveConfig();
+    });
+
+    document.getElementById('add-video-btn').addEventListener('click', () => {
+      if (!config.videos) config.videos = [];
+      config.videos.push({
+        id: 'v' + Date.now(), title: 'New Video Title', channel: 'Channel Name',
+        views: '10K views', duration: '05:00', mediaType: 'image',
+        mediaUrl: 'https://images.unsplash.com/photo-1516035069371-29a1b244cc32?w=640&q=80',
+        directLink: 'https://example.com'
+      });
+      renderVideos();
+    });
+
+    document.getElementById('save-videos-btn').addEventListener('click', async () => {
+      config.videos = Array.from(document.querySelectorAll('#videos-container > div')).map((card, i) => ({
+        id: 'v' + i + '_' + Date.now(),
+        title: card.querySelector('.v-title').value,
+        directLink: card.querySelector('.v-link').value,
+        mediaUrl: card.querySelector('.v-url').value,
+        mediaType: card.querySelector('.v-type').value,
+        channel: card.querySelector('.v-channel').value,
+        views: card.querySelector('.v-views').value,
+        duration: card.querySelector('.v-duration').value
+      }));
+      await saveConfig();
+    });
+
+    document.getElementById('save-settings-btn').addEventListener('click', async () => {
+      config.siteBrand = document.getElementById('set-brand').value || 'StreamTube';
+      await saveConfig();
+    });
+
+    document.getElementById('export-btn').addEventListener('click', () => {
+      const blob = new Blob([JSON.stringify(config, null, 2)], { type: 'application/json' });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url; a.download = 'streamtube-config.json'; a.click();
+      URL.revokeObjectURL(url);
+    });
+
+    document.getElementById('import-input').addEventListener('change', (e) => {
+      const file = e.target.files[0];
+      if (!file) return;
+      const reader = new FileReader();
+      reader.onload = async () => {
+        try {
+          config = JSON.parse(reader.result);
+          renderAdmin();
+          await saveConfig();
+        } catch {
+          showToast('Invalid JSON file!', true);
+        }
+      };
+      reader.readAsText(file);
+    });
+
+    if (token) {
+      document.getElementById('login-screen').classList.add('hidden');
+      document.getElementById('admin-app').classList.remove('hidden');
+      loadConfig();
+    }
+  </script>
+</body>
+</html>
