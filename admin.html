@@ -1,0 +1,480 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Admin Panel (local.db)</title>
+  <style>
+    :root { --bg:#0f172a; --side:#0b1220; --card:#1e293b; --border:#334155; --text:#f8fafc; --muted:#94a3b8; --accent:#3b82f6; }
+    * { box-sizing:border-box; margin:0; padding:0; }
+    body { font-family:system-ui,-apple-system,sans-serif; background:var(--bg); color:var(--text); min-height:100vh; }
+    #loginOverlay { position:fixed; inset:0; background:var(--bg); z-index:999; display:flex; align-items:center; justify-content:center; padding:16px; }
+    .login-card { background:var(--card); border:1px solid var(--border); border-radius:14px; padding:24px; width:100%; max-width:340px; text-align:center; }
+    #adminApp { display:none; min-height:100vh; }
+    .layout { display:flex; min-height:100vh; }
+    aside { width:240px; background:var(--side); border-right:1px solid var(--border); padding:18px 12px; display:flex; flex-direction:column; gap:6px; position:sticky; top:0; height:100vh; }
+    aside h2 { font-size:1.05rem; padding:6px 10px 14px; border-bottom:1px solid var(--border); margin-bottom:6px; }
+    .nav-btn { width:100%; text-align:left; background:transparent; color:var(--muted); border:1px solid transparent; padding:10px 12px; border-radius:8px; cursor:pointer; font-size:.9rem; font-weight:500; }
+    .nav-btn:hover { background:#1e293b; color:var(--text); }
+    .nav-btn.active { background:#1d4ed8; color:#fff; }
+    .main-area { flex:1; padding:20px; overflow-x:auto; }
+    .topbar { display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:10px; margin-bottom:16px; }
+    .notice { background:#064e3b; border:1px solid #10b981; color:#d1fae5; padding:8px 12px; border-radius:8px; font-size:.82rem; margin-bottom:14px; }
+    .tab-sec { display:none; }
+    .tab-sec.active { display:block; }
+    .panel { background:var(--card); border:1px solid var(--border); border-radius:12px; padding:16px; margin-bottom:16px; }
+    .row { display:grid; grid-template-columns:repeat(auto-fit,minmax(185px,1fr)); gap:10px; margin-bottom:10px; }
+    label { display:block; font-size:.78rem; color:var(--muted); margin-bottom:4px; }
+    input,textarea,select { width:100%; padding:8px; border-radius:8px; border:1px solid var(--border); background:#0f172a; color:var(--text); font-size:.88rem; }
+    textarea { min-height:66px; font-family:monospace; }
+    .btn { padding:8px 14px; border:none; border-radius:8px; background:var(--accent); color:#fff; font-weight:600; cursor:pointer; font-size:.84rem; display:inline-block; }
+    .btn.ok { background:#22c55e; color:#052e16; } .btn.sec { background:#475569; } .btn.del { background:#ef4444; }
+    .bulk-row { border:1px solid var(--border); border-radius:10px; padding:12px; margin-top:10px; background:#0f172a; }
+    .cat-checks { display:flex; flex-wrap:wrap; gap:10px; margin:8px 0; }
+    .cat-checks label { display:inline-flex; gap:5px; align-items:center; color:var(--text); margin:0; cursor:pointer; }
+    .cat-checks input { width:auto; }
+    .preview-box { margin-top:8px; display:flex; align-items:center; gap:12px; flex-wrap:wrap; }
+    .preview-box img,.preview-box video { width:140px; aspect-ratio:16/9; object-fit:cover; border-radius:8px; background:#020617; }
+    .hint { font-size:.78rem; color:var(--muted); }
+    .custom-link-wrap { display:none; margin-top:6px; }
+    .custom-link-wrap.show { display:block; }
+    .post-list { display:flex; flex-direction:column; gap:10px; }
+    .post-item { background:#0f172a; border:1px solid var(--border); border-radius:10px; padding:10px; display:flex; gap:12px; align-items:center; flex-wrap:wrap; }
+    .post-item img,.post-item video { width:110px; aspect-ratio:16/9; object-fit:cover; border-radius:6px; background:#020617; }
+    .post-info { flex:1; min-width:200px; }
+    .split-grid { display:grid; grid-template-columns:1.8fr 1fr; gap:16px; }
+    @media (max-width:960px) { .layout { flex-direction:column; } aside { width:100%; height:auto; position:static; flex-direction:row; flex-wrap:wrap; } .split-grid { grid-template-columns:1fr; } }
+  </style>
+</head>
+<body>
+  <div id="loginOverlay">
+    <div class="login-card">
+      <h2 style="margin-bottom:8px;">Admin Login</h2>
+      <p class="hint" style="margin-bottom:14px;">Default password: <b>admin</b></p>
+      <input id="adminPassInput" type="password" placeholder="Password" style="margin-bottom:10px;" />
+      <button type="button" class="btn ok" id="loginBtn" style="width:100%;">Unlock Admin Panel</button>
+      <p id="loginError" style="color:#f87171;font-size:.82rem;margin-top:8px;"></p>
+    </div>
+  </div>
+
+  <div id="adminApp">
+    <div class="layout">
+      <aside>
+        <h2>Admin (local.db)</h2>
+        <button type="button" class="nav-btn active" data-tab="tab-upload">&#128228; Upload Post</button>
+        <button type="button" class="nav-btn" data-tab="tab-posts">&#128196; Post Management</button>
+        <button type="button" class="nav-btn" data-tab="tab-cats">&#127991; Categories</button>
+        <button type="button" class="nav-btn" data-tab="tab-ads">&#128226; Ad Center</button>
+        <div style="margin-top:auto;padding-top:12px;border-top:1px solid var(--border);display:flex;flex-direction:column;gap:8px;">
+          <a href="./index.html" target="_blank" class="btn sec" style="text-align:center;text-decoration:none;">Open Site &rarr;</a>
+          <button type="button" class="btn del" id="logoutBtn">Logout</button>
+        </div>
+      </aside>
+
+      <div class="main-area">
+        <div class="topbar">
+          <h1 style="font-size:1.25rem;" id="pageHeading">Upload Post</h1>
+          <span class="hint" id="statsSummary">Posts: 0 &bull; Categories: 0</span>
+        </div>
+        <div id="dbStatus" class="notice">Connecting to local.db...</div>
+
+        <section id="tab-upload" class="tab-sec active">
+          <div class="split-grid">
+            <div>
+              <div class="panel">
+                <h3 style="margin-bottom:12px;">Add Single Post</h3>
+                <div class="row">
+                  <div><label>Title</label><input id="singleTitle" placeholder="Post Title" /></div>
+                  <div><label>Duration (MM:SS)</label><input id="singleDuration" placeholder="MM:SS" maxlength="5" /></div>
+                  <div><label>Views</label><input id="singleViews" type="number" value="0" /></div>
+                  <div><label>Likes</label><input id="singleLikes" type="number" value="0" /></div>
+                </div>
+                <div class="row">
+                  <div><label>Photo/Image/Video URL</label><input id="singleThumb" placeholder="https://..." /></div>
+                  <div><label>Direct File Upload</label><label class="btn sec" style="width:100%;text-align:center;color:#fff;cursor:pointer;">Upload Video / Photo<input type="file" id="singleFileInput" accept="image/*,video/*" style="display:none;" /></label></div>
+                  <div style="display:flex;align-items:end;"><button type="button" class="btn sec" id="singleToggleCustom" style="width:100%;">Show Custom Link</button></div>
+                </div>
+                <div id="singleCustomWrap" class="custom-link-wrap">
+                  <label>Custom Direct Link (optional)</label>
+                  <input id="singleCustomLink" type="url" placeholder="https://custom-direct-link.com" />
+                </div>
+                <label>Categories</label>
+                <div id="singleCatChecks" class="cat-checks"></div>
+                <div id="singlePreview" class="preview-box"><span class="hint">No preview</span></div>
+                <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin-top:10px;">
+                  <button type="button" class="btn ok" id="saveSingleBtn">Save Single Post</button>
+                  <span id="singleStatus" class="hint"></span>
+                </div>
+              </div>
+
+              <div class="panel">
+                <label>Bulk Import JSON Array</label>
+                <textarea id="bulkJson" placeholder='[{"title":"Clip 1","categories":["Trending"],"duration":"01:30","views":100,"likes":12,"thumbnail":"https://...","url":"https://...","customLink":""}]'></textarea>
+                <button type="button" class="btn" id="importJsonBtn" style="margin-top:6px;">Bulk Import JSON</button>
+              </div>
+            </div>
+
+            <div>
+              <div class="panel">
+                <h3 style="margin-bottom:8px;">Active Categories</h3>
+                <div id="sideCatList" style="display:flex;flex-wrap:wrap;gap:6px;"></div>
+              </div>
+              <div class="panel">
+                <h3 style="margin-bottom:8px;">Recent Posts</h3>
+                <div id="sidePostList" class="post-list"></div>
+              </div>
+            </div>
+          </div>
+        </section>
+
+        <section id="tab-posts" class="tab-sec">
+          <div class="panel">
+            <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:10px;margin-bottom:12px;">
+              <h3>All Posts</h3>
+              <button type="button" class="btn sec" id="refreshPostsBtn">Refresh Posts</button>
+            </div>
+            <div id="fullPostList" class="post-list"></div>
+          </div>
+        </section>
+
+        <section id="tab-cats" class="tab-sec">
+          <div class="panel">
+            <h3 style="margin-bottom:10px;">Manage Categories</h3>
+            <div class="row" style="grid-template-columns:2fr 90px auto;align-items:end;">
+              <div><label>Category Name</label><input id="newCat" placeholder="e.g. Trending" /></div>
+              <div><label>Color</label><input id="newCatColor" type="color" value="#3b82f6" /></div>
+              <button type="button" class="btn ok" id="addCatBtn">+ Add Category</button>
+            </div>
+            <div id="catManager" style="margin-top:12px;display:flex;flex-wrap:wrap;gap:8px;"></div>
+          </div>
+        </section>
+
+        <section id="tab-ads" class="tab-sec">
+          <div class="panel">
+            <h3 style="margin-bottom:10px;">Ad Center &amp; Smartlinks</h3>
+            <div class="row">
+              <div><label>Popunder Code</label><textarea id="adPopunder"></textarea></div>
+              <div><label>Social Bar Code</label><textarea id="adSocialBar"></textarea></div>
+              <div><label>Native Banner Code</label><textarea id="adNative"></textarea></div>
+              <div><label>Banner 468x60 Code</label><textarea id="adBanner468"></textarea></div>
+            </div>
+            <div class="row">
+              <div><label>Adsterra Smartlink URL</label><input id="adSmartlink" type="url" /></div>
+              <div><label>Extra Smartlink URL</label><input id="extraSmartlink" type="url" /></div>
+            </div>
+            <div class="row">
+              <div><label>Rotating Ad</label><select id="rotEnabled"><option value="true">Enabled</option><option value="false">Disabled</option></select></div>
+              <div><label>Visible Sec</label><input id="rotVis" type="number" value="10" /></div>
+              <div><label>Hidden Sec</label><input id="rotHid" type="number" value="5" /></div>
+            </div>
+            <div><label>Rotating Ad HTML Code</label><textarea id="rotCode"><div class='ad-slot-inner'></div></textarea></div>
+            <button type="button" class="btn ok" id="saveAdsBtn" style="margin-top:10px;">Save Ads &amp; Smartlinks</button>
+            <span id="adsStatus" class="hint"></span>
+          </div>
+        </section>
+      </div>
+    </div>
+  </div>
+
+  <div id="editModal" style="position:fixed;inset:0;background:rgba(0,0,0,.8);z-index:200;display:none;align-items:center;justify-content:center;padding:16px;">
+    <div class="panel" style="max-width:520px;width:100%;margin:0;">
+      <h3 style="margin-bottom:12px;">Edit Post</h3>
+      <input type="hidden" id="editId" />
+      <div style="margin-bottom:8px;"><label>Title</label><input id="editTitle" /></div>
+      <div class="row">
+        <div><label>Duration (MM:SS)</label><input id="editDur" maxlength="5" /></div>
+        <div><label>Custom Direct Link</label><input id="editCustomLink" type="url" /></div>
+      </div>
+      <div class="row">
+        <div><label>Views</label><input id="editViews" type="number" /></div>
+        <div><label>Likes</label><input id="editLikes" type="number" /></div>
+      </div>
+      <div style="display:flex;gap:8px;justify-content:flex-end;margin-top:12px;">
+        <button type="button" class="btn sec" id="cancelEditBtn">Cancel</button>
+        <button type="button" class="btn ok" id="saveEditBtn">Save Changes</button>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    const ADMIN_PASSWORD = "admin";
+    const loginOverlay = document.getElementById("loginOverlay");
+    const adminApp = document.getElementById("adminApp");
+    const passInput = document.getElementById("adminPassInput");
+    const loginErr = document.getElementById("loginError");
+
+    function unlock() { loginOverlay.style.display = "none"; adminApp.style.display = "block"; }
+    if (sessionStorage.getItem("admin_unlocked_localdb") === "1") unlock();
+    function tryLogin() {
+      if (passInput.value === ADMIN_PASSWORD) { sessionStorage.setItem("admin_unlocked_localdb", "1"); unlock(); }
+      else { loginErr.textContent = "Wrong password! Default is: admin"; }
+    }
+    document.getElementById("loginBtn").onclick = tryLogin;
+    passInput.addEventListener("keydown", e => { if (e.key === "Enter") tryLogin(); });
+    document.getElementById("logoutBtn").onclick = () => { sessionStorage.removeItem("admin_unlocked_localdb"); location.reload(); };
+
+    const headings = { "tab-upload":"Upload Post", "tab-posts":"Post Management", "tab-cats":"Categories", "tab-ads":"Ad Center" };
+    document.querySelectorAll(".nav-btn").forEach(btn => {
+      btn.onclick = () => {
+        document.querySelectorAll(".nav-btn").forEach(b => b.classList.remove("active"));
+        document.querySelectorAll(".tab-sec").forEach(s => s.classList.remove("active"));
+        btn.classList.add("active");
+        document.getElementById(btn.dataset.tab).classList.add("active");
+        document.getElementById("pageHeading").textContent = headings[btn.dataset.tab] || "Admin";
+      };
+    });
+
+    const esc = (s) => String(s||"").replace(/[&<>"']/g,m=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[m]));
+    let __categories = [];
+    let __posts = [];
+    let singleUploadData = "", singleIsVideo = false;
+
+    function updateStats() {
+      document.getElementById("statsSummary").textContent = `Posts: ${__posts.length} • Categories: ${__categories.length}`;
+    }
+
+    function renderCatManager() {
+      const mgr = document.getElementById("catManager");
+      const side = document.getElementById("sideCatList");
+      const html = __categories.map((c, i) =>
+        `<span style="display:inline-flex;align-items:center;gap:6px;background:#0f172a;border:1px solid #334155;padding:5px 10px;border-radius:999px;font-size:.82rem;">
+          <i style="width:10px;height:10px;border-radius:50%;background:${c.color||'#3b82f6'};display:inline-block;"></i>${esc(c.name)}
+          <button type="button" class="btn del" style="padding:1px 6px;font-size:.72rem;" data-del-cat="${i}">x</button>
+        </span>`
+      ).join("");
+      mgr.innerHTML = html; side.innerHTML = html;
+
+      [mgr, side].forEach(container => {
+        container.querySelectorAll("[data-del-cat]").forEach(btn => {
+          btn.onclick = async () => {
+            __categories.splice(Number(btn.dataset.delCat), 1);
+            renderCatManager();
+            await fetch("/api/settings", { method:"POST", headers:{"Content-Type":"application/json"}, body: JSON.stringify({ categories: __categories }) });
+          };
+        });
+      });
+
+      const box = document.getElementById("singleCatChecks");
+      box.innerHTML = __categories.map(c =>
+        `<label><input type="checkbox" value="${esc(c.name)}"/>${esc(c.name)}</label>`
+      ).join("");
+      updateStats();
+    }
+
+    function renderPosts() {
+      const renderInto = (el, list) => {
+        if (!list.length) { el.innerHTML = '<p class="hint">No posts yet.</p>'; return; }
+        el.innerHTML = list.map((p, idx) => {
+          const src = p.thumbnail || p.url || "";
+          const isVid = /\.(mp4|webm|ogg)(\?.*)?$/i.test(src) || String(src).startsWith("data:video/");
+          const media = src ? (isVid ? `<video src="${esc(src)}" muted></video>` : `<img src="${esc(src)}" />`) : "";
+          return `<div class="post-item">
+            ${media}
+            <div class="post-info">
+              <div style="font-weight:600;margin-bottom:4px;">${esc(p.title)}</div>
+              <div class="hint">Views: ${esc(p.views||0)} &bull; Likes: ${esc(p.likes||0)} ${p.duration?`&bull; ${esc(p.duration)}`:""}</div>
+              <div class="hint">Categories: ${(p.categories||[p.category||"General"]).map(esc).join(", ")}</div>
+            </div>
+            <div style="display:flex;gap:6px;">
+              <button type="button" class="btn sec" data-edit-idx="${idx}">Edit</button>
+              <button type="button" class="btn del" data-del-id="${esc(p.id)}">Remove</button>
+            </div>
+          </div>`;
+        }).join("");
+
+        el.querySelectorAll("[data-edit-idx]").forEach(btn => {
+          btn.onclick = () => {
+            const p = list[Number(btn.dataset.editIdx)];
+            document.getElementById("editId").value = p.id;
+            document.getElementById("editTitle").value = p.title || "";
+            document.getElementById("editDur").value = p.duration || "";
+            document.getElementById("editViews").value = p.views || 0;
+            document.getElementById("editLikes").value = p.likes || 0;
+            document.getElementById("editCustomLink").value = p.customLink || "";
+            document.getElementById("editModal").style.display = "flex";
+          };
+        });
+
+        el.querySelectorAll("[data-del-id]").forEach(btn => {
+          btn.onclick = async () => {
+            if (!confirm("Delete this post?")) return;
+            await fetch(`/api/videos/${btn.dataset.delId}`, { method:"DELETE" });
+            await loadPosts();
+          };
+        });
+      };
+
+      renderInto(document.getElementById("sidePostList"), __posts.slice(0, 6));
+      renderInto(document.getElementById("fullPostList"), __posts);
+      updateStats();
+    }
+
+    async function loadPosts() {
+      const res = await fetch("/api/videos");
+      __posts = await res.json();
+      renderPosts();
+    }
+
+    async function loadSettings() {
+      const res = await fetch("/api/settings");
+      const s = await res.json();
+      __categories = Array.isArray(s.categories) ? s.categories : [];
+      renderCatManager();
+      const ads = s.ads || {};
+      document.getElementById("adPopunder").value = ads.popunder || "";
+      document.getElementById("adSocialBar").value = ads.socialBar || "";
+      document.getElementById("adNative").value = ads.nativeBanner || "";
+      document.getElementById("adBanner468").value = ads.banner468 || "";
+      document.getElementById("adSmartlink").value = ads.smartlink || "";
+      document.getElementById("extraSmartlink").value = (s.smartlink && s.smartlink.extraUrl) || "";
+      const r = s.rotatingAd || {};
+      document.getElementById("rotEnabled").value = r.enabled ? "true" : "false";
+      document.getElementById("rotVis").value = r.visibleSeconds || 10;
+      document.getElementById("rotHid").value = r.hiddenSeconds || 5;
+      if (r.code) document.getElementById("rotCode").value = r.code;
+    }
+
+    document.getElementById("cancelEditBtn").onclick = () => document.getElementById("editModal").style.display = "none";
+    document.getElementById("saveEditBtn").onclick = async () => {
+      const id = document.getElementById("editId").value;
+      await fetch(`/api/videos/${id}`, {
+        method: "PUT",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          title: document.getElementById("editTitle").value.trim(),
+          duration: document.getElementById("editDur").value.trim(),
+          views: Number(document.getElementById("editViews").value) || 0,
+          likes: Number(document.getElementById("editLikes").value) || 0,
+          customLink: document.getElementById("editCustomLink").value.trim()
+        })
+      });
+      document.getElementById("editModal").style.display = "none";
+      await loadPosts();
+    };
+
+    document.getElementById("singleToggleCustom").onclick = (e) => {
+      const wrap = document.getElementById("singleCustomWrap");
+      const shown = wrap.classList.toggle("show");
+      e.target.textContent = shown ? "Hide Custom Link" : "Show Custom Link";
+    };
+
+    function updateSinglePreview() {
+      const src = singleUploadData || document.getElementById("singleThumb").value.trim();
+      const box = document.getElementById("singlePreview");
+      if (!src) { box.innerHTML = '<span class="hint">No preview</span>'; return; }
+      const isVid = singleIsVideo || /\.(mp4|webm|ogg|mov)(\?.*)?$/i.test(src) || src.startsWith("data:video/");
+      box.innerHTML = isVid ? `<video src="${src}" muted autoplay loop playsinline></video><span class="hint">Video ready</span>` : `<img src="${src}" /><span class="hint">Image ready</span>`;
+    }
+
+    document.getElementById("singleFileInput").addEventListener("change", e => {
+      const file = e.target.files[0];
+      if (!file) return;
+      singleIsVideo = file.type.startsWith("video/");
+      const reader = new FileReader();
+      reader.onload = () => { singleUploadData = reader.result; updateSinglePreview(); };
+      reader.readAsDataURL(file);
+    });
+    document.getElementById("singleThumb").addEventListener("input", () => { singleUploadData = ""; updateSinglePreview(); });
+    document.getElementById("singleDuration").addEventListener("input", e => {
+      let d = e.target.value.replace(/\D/g,"").slice(0,4);
+      if (d.length>2) d = d.slice(0,2)+":"+d.slice(2);
+      e.target.value = d;
+    });
+
+    document.getElementById("saveSingleBtn").onclick = async () => {
+      const status = document.getElementById("singleStatus");
+      const title = document.getElementById("singleTitle").value.trim();
+      if (!title) { status.textContent = "Title is required."; return; }
+      const thumbnail = singleUploadData || document.getElementById("singleThumb").value.trim();
+      const customLink = document.getElementById("singleCustomLink").value.trim();
+      const catsSel = Array.from(document.querySelectorAll("#singleCatChecks input:checked")).map(x => x.value);
+      const mergedCats = catsSel.length ? catsSel : ["General"];
+      const res = await fetch("/api/videos", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          title,
+          duration: document.getElementById("singleDuration").value.trim(),
+          views: Number(document.getElementById("singleViews").value) || 0,
+          likes: Number(document.getElementById("singleLikes").value) || 0,
+          thumbnail,
+          url: customLink || thumbnail || "#",
+          customLink,
+          categories: mergedCats
+        })
+      });
+      if (res.ok) {
+        document.getElementById("singleTitle").value = "";
+        document.getElementById("singleThumb").value = "";
+        document.getElementById("singleCustomLink").value = "";
+        document.getElementById("singleDuration").value = "";
+        document.getElementById("singleViews").value = "0";
+        document.getElementById("singleLikes").value = "0";
+        singleUploadData = ""; singleIsVideo = false; updateSinglePreview();
+        status.style.color = "#4ade80";
+        status.textContent = "Saved to local.db!";
+        await loadPosts();
+      } else {
+        status.style.color = "#f87171";
+        status.textContent = "Save failed!";
+      }
+    };
+
+    document.getElementById("addCatBtn").onclick = async () => {
+      const name = document.getElementById("newCat").value.trim();
+      const color = document.getElementById("newCatColor").value;
+      if (!name) return;
+      __categories.push({ name, color });
+      document.getElementById("newCat").value = "";
+      renderCatManager();
+      await fetch("/api/settings", { method:"POST", headers:{"Content-Type":"application/json"}, body: JSON.stringify({ categories: __categories }) });
+    };
+
+    document.getElementById("saveAdsBtn").onclick = async () => {
+      await fetch("/api/settings", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          categories: __categories,
+          ads: {
+            popunder: document.getElementById("adPopunder").value,
+            socialBar: document.getElementById("adSocialBar").value,
+            nativeBanner: document.getElementById("adNative").value,
+            banner468: document.getElementById("adBanner468").value,
+            smartlink: document.getElementById("adSmartlink").value.trim()
+          },
+          smartlink: { extraUrl: document.getElementById("extraSmartlink").value.trim() },
+          rotatingAd: {
+            enabled: document.getElementById("rotEnabled").value === "true",
+            visibleSeconds: Number(document.getElementById("rotVis").value) || 10,
+            hiddenSeconds: Number(document.getElementById("rotHid").value) || 5,
+            label: "",
+            code: document.getElementById("rotCode").value
+          }
+        })
+      });
+      document.getElementById("adsStatus").textContent = " Saved to local.db!";
+    };
+
+    document.getElementById("importJsonBtn").onclick = async () => {
+      const raw = JSON.parse(document.getElementById("bulkJson").value);
+      const list = Array.isArray(raw) ? raw : (raw.videos || []);
+      await fetch("/api/videos/bulk", { method:"POST", headers:{"Content-Type":"application/json"}, body: JSON.stringify(list) });
+      await loadPosts();
+      alert(`Imported ${list.length} posts into local.db.`);
+    };
+
+    document.getElementById("refreshPostsBtn").onclick = loadPosts;
+
+    (async () => {
+      try {
+        await loadSettings();
+        await loadPosts();
+        document.getElementById("dbStatus").textContent = "Connected to local.db (SQLite) — No Firebase!";
+      } catch (err) {
+        document.getElementById("dbStatus").textContent = "Error: run `npm start` to start server.js + local.db";
+      }
+    })();
+  </script>
+</body>
+</html>

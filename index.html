@@ -1,0 +1,243 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Viral Videos</title>
+  <style>
+    :root { --bg:#0f172a; --card:#1e293b; --text:#f8fafc; --muted:#94a3b8; --accent:#3b82f6; --border:#334155; }
+    * { box-sizing:border-box; margin:0; padding:0; }
+    body { font-family:system-ui,-apple-system,sans-serif; background:var(--bg); color:var(--text); min-height:100vh; display:flex; flex-direction:column; padding-top:56px; padding-bottom:68px; }
+    .sticky-top-ad { position:fixed; top:0; left:0; right:0; z-index:40; background:#020617; border-bottom:1px solid var(--border); text-align:center; padding:4px; }
+    .sticky-bottom-ad { position:fixed; bottom:0; left:0; right:0; z-index:40; background:#020617; border-top:1px solid var(--border); text-align:center; padding:4px; }
+    .side-ad { position:fixed; top:50%; transform:translateY(-50%); z-index:30; width:140px; display:none; }
+    .side-ad.left { left:6px; } .side-ad.right { right:6px; }
+    @media (min-width:1360px) { .side-ad { display:block; } body { padding-left:152px; padding-right:152px; } }
+    header { padding:16px 20px; border-bottom:1px solid var(--border); display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:10px; max-width:1160px; width:100%; margin:0 auto; }
+    .smartlink-btn { background:linear-gradient(135deg,#f59e0b,#ef4444); color:#fff; text-decoration:none; padding:8px 16px; border-radius:999px; font-weight:600; font-size:.85rem; }
+    main { max-width:1160px; width:100%; margin:0 auto; padding:16px; flex:1; }
+    .ad-box { margin:12px auto; text-align:center; }
+    #rotatingAd.hidden-ad { display:none; }
+    .cats { display:flex; flex-wrap:wrap; gap:8px; margin:14px 0; }
+    .chip { background:var(--card); color:var(--text); border:1px solid var(--border); padding:6px 12px; border-radius:999px; cursor:pointer; font-size:.82rem; }
+    .chip.active { background:var(--accent); border-color:#fff; }
+    .grid { display:grid; grid-template-columns:repeat(auto-fill,minmax(260px,1fr)); gap:16px; }
+    .card { background:var(--card); border:1px solid var(--border); border-radius:12px; overflow:hidden; display:flex; flex-direction:column; transition:transform .15s; }
+    .card:hover { transform:translateY(-2px); border-color:#475569; }
+    .thumb { position:relative; aspect-ratio:16/9; background:#020617; cursor:pointer; }
+    .thumb img,.thumb video { width:100%; height:100%; object-fit:cover; display:block; }
+    .dur { position:absolute; right:8px; bottom:8px; background:rgba(0,0,0,.85); padding:2px 6px; border-radius:4px; font-size:.75rem; }
+    .body { padding:12px; display:flex; flex-direction:column; gap:8px; flex:1; }
+    .title { font-weight:600; font-size:.95rem; cursor:pointer; }
+    .meta { font-size:.78rem; color:var(--muted); display:flex; justify-content:space-between; flex-wrap:wrap; gap:6px; }
+    .tags { display:flex; flex-wrap:wrap; gap:5px; }
+    .tag { font-size:.7rem; padding:2px 8px; border-radius:999px; color:#fff; background:#3b82f6; }
+    .actions { display:flex; gap:8px; margin-top:auto; padding-top:8px; border-top:1px solid rgba(51,65,85,.6); }
+    .act-btn { flex:1; background:#0f172a; color:#e2e8f0; border:1px solid var(--border); border-radius:8px; padding:6px 8px; font-size:.78rem; cursor:pointer; }
+    .act-btn:hover { background:#334155; }
+    .act-btn.liked { color:#f43f5e; border-color:#f43f5e; }
+    .infeed { grid-column:1/-1; text-align:center; padding:8px 0; }
+    .modal { position:fixed; inset:0; background:rgba(0,0,0,.85); z-index:60; display:none; align-items:center; justify-content:center; padding:16px; }
+    .modal.open { display:flex; }
+    .modal-box { background:var(--card); border:1px solid var(--border); border-radius:12px; max-width:780px; width:100%; padding:16px; position:relative; }
+    .modal-close { position:absolute; top:10px; right:12px; background:#ef4444; color:#fff; border:none; border-radius:6px; padding:4px 10px; cursor:pointer; }
+    .player-ad-top,.player-ad-bottom { text-align:center; margin:8px 0; }
+    .toast { position:fixed; bottom:80px; left:50%; transform:translateX(-50%); background:#22c55e; color:#020617; font-weight:600; padding:8px 16px; border-radius:999px; font-size:.82rem; display:none; z-index:80; }
+    footer { text-align:center; padding:16px; font-size:12px; color:var(--muted); border-top:1px solid var(--border); margin-top:24px; }
+  </style>
+</head>
+<body>
+  <div id="stickyTopAd" class="sticky-top-ad"></div>
+  <div id="sideLeftAd" class="side-ad left"></div>
+  <div id="sideRightAd" class="side-ad right"></div>
+
+  <header>
+    <div><h1 id="siteTitle">Viral Videos</h1><p id="siteSubtitle" style="color:var(--muted);font-size:.85rem;"></p></div>
+    <div style="display:flex;gap:8px;flex-wrap:wrap;">
+      <a id="adSmartlinkBtn" class="smartlink-btn" href="#" target="_blank" rel="noopener noreferrer" style="display:none;">Smartlink</a>
+      <a id="extraSmartlinkBtn" class="smartlink-btn" href="#" target="_blank" rel="noopener noreferrer" style="display:none;">Extra Smartlink</a>
+    </div>
+  </header>
+
+  <main>
+    <div id="banner468Ad" class="ad-box"></div>
+    <div id="rotatingAd" class="ad-box hidden-ad"></div>
+    <div id="nativeAd" class="ad-box"></div>
+    <div id="catBar" class="cats"></div>
+    <div id="grid" class="grid">Loading...</div>
+  </main>
+
+  <div id="stickyBottomAd" class="sticky-bottom-ad"></div>
+  <div id="socialBarAd"></div>
+  <div id="popunderAd"></div>
+
+  <div id="playerModal" class="modal">
+    <div class="modal-box">
+      <button type="button" class="modal-close" id="closeModal">Close</button>
+      <h3 id="modalTitle" style="margin-bottom:8px;padding-right:64px;"></h3>
+      <div id="playerAdTop" class="player-ad-top"></div>
+      <div id="playerBody"></div>
+      <div id="playerMeta" style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px;margin-top:10px;font-size:.85rem;color:var(--muted);"></div>
+      <div id="playerAdBottom" class="player-ad-bottom"></div>
+    </div>
+  </div>
+
+  <div id="toast" class="toast">Link copied!</div>
+  <footer>&copy; <span id="yr">2026</span> All Rights Reserved. Powered by local.db</footer>
+
+  <script>
+    document.getElementById("yr").textContent = new Date().getFullYear();
+    let videos = [], cats = [], activeCat = "All", ads = {}, rotAd = {}, extraSmartlink = "", popunderFired = false;
+
+    const esc = (s) => String(s||"").replace(/[&<>"']/g,m=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[m]));
+    const toast = (msg) => { const t=document.getElementById("toast"); t.textContent=msg; t.style.display="block"; setTimeout(()=>t.style.display="none",1800); };
+    function inject(el, html) {
+      if (!el || !html) return;
+      el.innerHTML = html;
+      el.querySelectorAll("script").forEach(o=>{const n=document.createElement("script");Array.from(o.attributes).forEach(a=>n.setAttribute(a.name,a.value));n.textContent=o.textContent;o.replaceWith(n);});
+    }
+
+    function isLikedLocal(id) {
+      try { return JSON.parse(localStorage.getItem("vv_liked")||"[]").includes(String(id)); } catch { return false; }
+    }
+    function markLikedLocal(id) {
+      try { const a=JSON.parse(localStorage.getItem("vv_liked")||"[]"); const k=String(id); if(!a.includes(k)){a.push(k);localStorage.setItem("vv_liked",JSON.stringify(a));} } catch {}
+    }
+
+    function renderCats() {
+      const bar = document.getElementById("catBar");
+      const names = ["All", ...cats.map(c => typeof c === "string" ? c : c.name)];
+      bar.innerHTML = names.map(n => `<button class="chip ${activeCat===n?'active':''}" data-cat="${esc(n)}">${esc(n)}</button>`).join("");
+      bar.querySelectorAll("button").forEach(b=>b.onclick=()=>{activeCat=b.dataset.cat;renderCats();renderGrid();});
+    }
+
+    function catColor(name) {
+      const f = cats.find(c => (typeof c==="string"?c:c.name).toLowerCase() === String(name||"").toLowerCase());
+      return (f && f.color) || "#3b82f6";
+    }
+
+    async function handleLike(v, btnEl, countEl) {
+      if (!v.id || isLikedLocal(v.id)) return;
+      markLikedLocal(v.id);
+      v.likes = (Number(v.likes)||0) + 1;
+      if (btnEl) { btnEl.classList.add("liked"); btnEl.innerHTML = `&#10084; ${v.likes}`; }
+      if (countEl) countEl.textContent = v.likes;
+      try { await fetch(`/api/videos/${v.id}/like`, { method: "POST" }); } catch {}
+    }
+
+    async function handleView(v) {
+      v.views = (Number(v.views)||0) + 1;
+      renderGrid();
+      if (!v.id) return;
+      try { await fetch(`/api/videos/${v.id}/view`, { method: "POST" }); } catch {}
+    }
+
+    function handleShare(v) {
+      const shareUrl = v.customLink || v.url || location.href;
+      if (navigator.share) {
+        navigator.share({ title: v.title || "Video", url: shareUrl }).catch(()=>{});
+      } else if (navigator.clipboard) {
+        navigator.clipboard.writeText(shareUrl).then(()=>toast("Direct link copied!"));
+      } else {
+        prompt("Copy link:", shareUrl);
+      }
+    }
+
+    function renderGrid() {
+      const list = videos.filter(v => activeCat==="All" || (v.categories||[v.category||"General"]).some(c=>String(c).toLowerCase()===activeCat.toLowerCase()));
+      const g = document.getElementById("grid");
+      let html = "";
+      list.forEach((v, i) => {
+        const vCats = Array.isArray(v.categories) && v.categories.length ? v.categories : [v.category || "General"];
+        const isVid = /\.(mp4|webm|ogg)(\?.*)?$/i.test(v.thumbnail || "") || String(v.thumbnail||"").startsWith("data:video/");
+        const liked = isLikedLocal(v.id);
+        html += `<div class="card" data-idx="${i}">
+          <div class="thumb">${isVid?`<video src="${esc(v.thumbnail)}" muted autoplay loop playsinline></video>`:`<img src="${esc(v.thumbnail||'')}" loading="lazy"/>`}${v.duration?`<span class="dur">${esc(v.duration)}</span>`:""}</div>
+          <div class="body">
+            <div class="title">${esc(v.title)}</div>
+            <div class="meta"><span>Views: <b class="v-cnt">${esc(v.views||0)}</b></span><span>${esc(v.publishTime||"")}</span></div>
+            <div class="tags">${vCats.map(c=>`<span class="tag" style="background:${esc(catColor(c))}">${esc(c)}</span>`).join("")}</div>
+            <div class="actions">
+              <button type="button" class="act-btn like-btn ${liked?'liked':''}">&#10084; ${esc(v.likes||0)}</button>
+              <button type="button" class="act-btn share-btn">&#128279; Share</button>
+            </div>
+          </div></div>`;
+        if (ads.nativeBanner && (i+1)%8===0) html += `<div class="infeed">${ads.nativeBanner}</div>`;
+      });
+      g.innerHTML = html || "<p>No posts found.</p>";
+      g.querySelectorAll(".card").forEach(card=>{
+        const v = list[Number(card.dataset.idx)];
+        const open = () => {
+          if (!popunderFired && extraSmartlink) { popunderFired = true; window.open(extraSmartlink, "_blank", "noopener,noreferrer"); }
+          openPlayer(v);
+        };
+        card.querySelector(".thumb").onclick = open;
+        card.querySelector(".title").onclick = open;
+        card.querySelector(".like-btn").onclick = (e) => { e.stopPropagation(); handleLike(v, e.currentTarget); };
+        card.querySelector(".share-btn").onclick = (e) => { e.stopPropagation(); handleShare(v); };
+      });
+    }
+
+    function openPlayer(v) {
+      handleView(v);
+      document.getElementById("modalTitle").textContent = v.title || "";
+      inject(document.getElementById("playerAdTop"), ads.banner468 || ads.nativeBanner || "");
+      inject(document.getElementById("playerAdBottom"), ads.banner468 || "");
+      const url = v.customLink || v.url || "";
+      const body = document.getElementById("playerBody");
+      if (/\.(mp4|webm|ogg)(\?.*)?$/i.test(url) || String(url).startsWith("data:video/")) {
+        body.innerHTML = `<video src="${esc(url)}" controls autoplay style="width:100%;max-height:420px;border-radius:8px;background:#000;"></video>`;
+      } else {
+        body.innerHTML = `<div style="padding:20px;text-align:center;"><a href="${esc(url)}" target="_blank" rel="noopener noreferrer" class="smartlink-btn">Watch Video</a></div>`;
+      }
+      const pm = document.getElementById("playerMeta");
+      pm.innerHTML = `<span>Views: <b>${esc(v.views||0)}</b> &bull; Likes: <b id="pmLikes">${esc(v.likes||0)}</b> ${v.publishTime?`&bull; ${esc(v.publishTime)}`:""}</span>
+        <div style="display:flex;gap:8px;">
+          <button type="button" class="act-btn ${isLikedLocal(v.id)?'liked':''}" id="pmLikeBtn">&#10084; Like</button>
+          <button type="button" class="act-btn" id="pmShareBtn">&#128279; Share</button>
+        </div>`;
+      document.getElementById("pmLikeBtn").onclick = (e) => handleLike(v, e.currentTarget, document.getElementById("pmLikes"));
+      document.getElementById("pmShareBtn").onclick = () => handleShare(v);
+      document.getElementById("playerModal").classList.add("open");
+    }
+    document.getElementById("closeModal").onclick = () => { document.getElementById("playerModal").classList.remove("open"); document.getElementById("playerBody").innerHTML = ""; };
+
+    function startRotAd() {
+      const el = document.getElementById("rotatingAd");
+      if (!rotAd.enabled || !rotAd.code) return;
+      const onMs = (Number(rotAd.visibleSeconds)||10)*1000, offMs = (Number(rotAd.hiddenSeconds)||5)*1000;
+      const show = () => { inject(el, rotAd.code); el.classList.remove("hidden-ad"); setTimeout(hide, onMs); };
+      const hide = () => { el.classList.add("hidden-ad"); setTimeout(show, offMs); };
+      show();
+    }
+
+    async function loadAll() {
+      try {
+        const [sRes, vRes] = await Promise.all([fetch("/api/settings"), fetch("/api/videos")]);
+        const s = await sRes.json();
+        document.getElementById("siteTitle").textContent = s.siteTitle || "Viral Videos";
+        document.getElementById("siteSubtitle").textContent = s.siteSubtitle || "";
+        cats = Array.isArray(s.categories) ? s.categories : [];
+        ads = s.ads || {}; rotAd = s.rotatingAd || {};
+        extraSmartlink = (s.smartlink && s.smartlink.extraUrl) || "";
+        if (ads.smartlink) { const b=document.getElementById("adSmartlinkBtn"); b.href=ads.smartlink; b.style.display="inline-block"; }
+        if (extraSmartlink) { const b=document.getElementById("extraSmartlinkBtn"); b.href=extraSmartlink; b.style.display="inline-block"; }
+        inject(document.getElementById("stickyTopAd"), ads.banner468);
+        inject(document.getElementById("stickyBottomAd"), ads.banner468);
+        inject(document.getElementById("banner468Ad"), ads.banner468);
+        inject(document.getElementById("nativeAd"), ads.nativeBanner);
+        inject(document.getElementById("sideLeftAd"), ads.banner468);
+        inject(document.getElementById("sideRightAd"), ads.banner468);
+        inject(document.getElementById("socialBarAd"), ads.socialBar);
+        inject(document.getElementById("popunderAd"), ads.popunder);
+        startRotAd();
+        videos = await vRes.json();
+        renderCats(); renderGrid();
+      } catch (err) {
+        document.getElementById("grid").innerHTML = "<p>Could not connect to server.js / local.db</p>";
+      }
+    }
+    loadAll();
+  </script>
+</body>
+</html>
